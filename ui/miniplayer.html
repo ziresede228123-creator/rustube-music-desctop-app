@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RusTube Music — мини-плеер</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body class="mini">
+  <div class="mini-wrap">
+    <div class="mini-top" data-tauri-drag-region>
+      <img id="cover" alt="" />
+      <div class="mini-meta">
+        <div class="mini-title" id="title">Ничего не играет</div>
+        <div class="mini-author" id="author">Откройте трек в главном окне</div>
+      </div>
+    </div>
+    <div class="mini-progress"><div id="progress"></div></div>
+    <div class="mini-controls">
+      <button data-cmd="previous" title="Предыдущий">⏮</button>
+      <button data-cmd="playPause" id="playpause" title="Играть / пауза">▶</button>
+      <button data-cmd="next" title="Следующий">⏭</button>
+      <button data-cmd="toggleLike" title="Лайк">♥</button>
+    </div>
+  </div>
+  <script src="assets/miniplayer.js"></script>
+</body>
+</html>

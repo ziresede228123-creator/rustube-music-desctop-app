@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "remote-main",
+  "description": "Главное окно открывает удалённый сайт music.youtube.com. Capability нужна только для того, чтобы наш инжект-скрипт мог один раз вызвать команду Rust report_player_state и передать состояние плеера. Команды управления из удалённой страницы запрещены на уровне Rust-кода (проверка label окна).",
+  "windows": ["main"],
+  "remote": {
+    "urls": [
+      "https://music.youtube.com/*",
+      "https://accounts.google.com/*",
+      "https://*.google.com/*",
+      "https://*.youtube.com/*"
+    ]
+  },
+  "permissions": ["core:default"]
+}

@@ -1,0 +1,40 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "RusTube Music Desktop App",
+  "version": "0.1.0",
+  "identifier": "com.rustube.musicdesktop",
+  "build": {
+    "frontendDist": "../ui",
+    "beforeDevCommand": "",
+    "beforeBuildCommand": ""
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": null,
+      "capabilities": [
+        "default",
+        "remote-main"
+      ]
+    },
+    "withGlobalTauri": true
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "category": "Music",
+    "shortDescription": "Лёгкий десктопный клиент YouTube Music на Rust (Tauri 2)",
+    "longDescription": "RusTube Music Desktop App — неофициальный десктопный клиент YouTube Music на Rust и Tauri. Главное окно — music.youtube.com в системном WebView, без встроенного Chromium из Electron, поэтому приложение потребляет заметно меньше оперативной памяти.",
+    "publisher": "RusTube Music Desktop App contributors",
+    "licenseFile": "../LICENSE",
+    "copyright": "GPL-3.0-only. Неофициальный проект, не аффилирован с YouTube, Google или RuTube."
+  },
+  "plugins": {}
+}

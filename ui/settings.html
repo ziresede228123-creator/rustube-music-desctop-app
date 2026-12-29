@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RusTube Music Desktop App — настройки</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header>
+    <h1>⚙️ Настройки RusTube Music Desktop App</h1>
+    <p>Конфиг хранится в <code>config.json</code> каталога приложения и по формату совпадает со схемой оригинала (ytmdesktop).</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>Общие</h2>
+      <div class="row"><label>Сворачивать в трей при закрытии окна<small>Музыка продолжит играть в фоне.</small></label><input type="checkbox" data-path="general.hideToTrayOnClose" /></div>
+      <div class="row"><label>Уведомление при смене трека</label><input type="checkbox" data-path="general.showNotificationOnSongChange" /></div>
+      <div class="row"><label>Запускать при входе в систему</label><input type="checkbox" data-path="general.startOnBoot" /></div>
+      <div class="row"><label>Запускать свёрнутым</label><input type="checkbox" data-path="general.startMinimized" /></div>
+    </section>
+
+    <section>
+      <h2>Внешний вид и воспроизведение</h2>
+      <div class="row"><label>Масштаб интерфейса YouTube Music, %<small>Применяется сразу.</small></label><input type="number" min="25" max="500" step="5" data-path="appearance.zoom" /></div>
+      <div class="row"><label>Продолжать с последнего места</label><input type="checkbox" data-path="playback.continueWhereYouLeftOff" /></div>
+      <div class="row"><label>Пользовательский CSS включён</label><input type="checkbox" data-path="appearance.customCssEnabled" /></div>
+      <div class="row"><label>Путь к файлу CSS</label><input type="text" placeholder="C:\\custom.css" data-path="appearance.customCssPath" /></div>
+    </section>
+
+    <section>
+      <h2>Глобальные горячие клавиши</h2>
+      <p class="hint">Формат как в оригинале, например <code>CommandOrControl+Shift+P</code> или <code>MediaPlayPause</code>. Пустое поле — клавиша не регистрируется. Неудавшиеся комбинации подсвечиваются после сохранения.</p>
+      <div class="grid2">
+        <div class="row"><label>Play / Pause</label><input type="text" placeholder="MediaPlayPause" data-path="shortcuts.playPause" /></div>
+        <div class="row"><label>Следующий трек</label><input type="text" placeholder="MediaNextTrack" data-path="shortcuts.next" /></div>
+        <div class="row"><label>Предыдущий трек</label><input type="text" placeholder="MediaPreviousTrack" data-path="shortcuts.previous" /></div>
+        <div class="row"><label>Лайк</label><input type="text" data-path="shortcuts.thumbsUp" /></div>
+        <div class="row"><label>Дизлайк</label><input type="text" data-path="shortcuts.thumbsDown" /></div>
+        <div class="row"><label>Громкость +</label><input type="text" data-path="shortcuts.volumeUp" /></div>
+        <div class="row"><label>Громкость −</label><input type="text" data-path="shortcuts.volumeDown" /></div>
+        <div class="row"><label>Без звука</label><input type="text" data-path="shortcuts.volumeMute" /></div>
+        <div class="row"><label>Перемешать (shuffle)</label><input type="text" data-path="shortcuts.toggleShuffle" /></div>
+        <div class="row"><label>Режим повтора</label><input type="text" data-path="shortcuts.toggleRepeat" /></div>
+      </div>
+      <p class="hint" id="shortcut-failures"></p>
+    </section>
+
+    <section>
+      <h2>Companion-server</h2>
+      <div class="row"><label>Включён<small>Порт 9863. Изменения применяются после перезапуска приложения.</small></label><input type="checkbox" data-path="integrations.companionServerEnabled" /></div>
+      <div class="row" style="align-items:flex-start"><label>Токены доступа (по одному на строку)<small>Bearer-токены для API. Пусто — доступ без авторизации в локальной сети.</small></label><textarea id="tokens" placeholder="мой-секретный-токен"></textarea></div>
+    </section>
+
+    <section>
+      <h2>Интеграции</h2>
+      <div class="row"><label>Discord Rich Presence<small>Нужен собственный Client ID из developer portal Discord. Применяется после перезапуска.</small></label><input type="checkbox" data-path="integrations.discordPresenceEnabled" /></div>
+      <div class="row"><label>Discord Client ID</label><input type="text" data-path="integrations.discordClientId" /></div>
+      <div class="row"><label>Last.fm scrobble<small>Нужны собственные API Key/Secret с last.fm/api/account/create. Применяется после перезапуска.</small></label><input type="checkbox" data-path="integrations.lastFmEnabled" /></div>
+      <div class="row"><label>Last.fm API Key</label><input type="text" data-path="lastfm.apiKey" /></div>
+      <div class="row"><label>Last.fm API Secret</label><input type="text" data-path="lastfm.apiSecret" /></div>
+      <div class="row"><label>Скробблить после, % трека</label><input type="number" min="1" max="100" data-path="lastfm.scrobblePercent" /></div>
+      <p class="hint">Авторизация Last.fm (обмен токена на сессию) — в roadmap, ключи пока только сохраняются в конфиг и используются воркером при наличии готовой сессии.</p>
+    </section>
+  </main>
+
+  <div class="actions">
+    <button id="save" class="primary">Сохранить</button>
+    <button id="main-window">Показать главное окно</button>
+    <button id="miniplayer">Мини-плеер</button>
+    <button id="reset">Сбросить к значениям по умолчанию</button>
+    <span id="status"></span>
+  </div>
+
+  <script src="assets/settings.js"></script>
+</body>
+</html>
