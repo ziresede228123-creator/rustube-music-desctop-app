@@ -12,6 +12,8 @@ pub mod companion;
 pub mod config;
 pub mod inject;
 pub mod integrations;
+pub mod library;
+pub mod offline;
 pub mod player_state;
 pub mod shortcuts;
 
@@ -23,13 +25,22 @@ use std::sync::{Arc, RwLock};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 
 pub const APP_NAME: &str = "RusTube Music Desktop App";
 pub const MAIN_LABEL: &str = "main";
 pub const SETTINGS_LABEL: &str = "settings";
 pub const MINIPLAYER_LABEL: &str = "miniplayer";
+
+/// Какой режим сейчас открыт в главном окне.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AppMode {
+    /// music.youtube.com в WebView (нужен интернет).
+    Online,
+    /// Встроенная офлайн-библиотека (`ui/offline.html`), интернет не нужен.
+    Offline,
+}
 
 /// Общее состояние приложения, доступное всем командам и воркерам.
 pub struct AppState {
@@ -44,6 +55,16 @@ pub struct AppState {
     pub shortcut_commands: Arc<RwLock<HashMap<String, String>>>,
     /// Результат последней регистрации каждого хоткея (для UI настроек).
     pub failed_shortcuts: Arc<RwLock<HashMap<String, bool>>>,
+    /// Текущий режим главного окна (онлайн/офлайн).
+    pub mode: Arc<RwLock<AppMode>>,
+    /// Доступен ли YouTube Music (обновляет фоновый монитор соединения).
+    pub online: Arc<RwLock<bool>>,
+    /// Каталог офлайн-библиотеки.
+    pub library_dir: PathBuf,
+    /// Индекс офлайн-библиотеки (список треков).
+    pub library: Arc<RwLock<library::LibraryIndex>>,
+    /// Порт локального медиа-сервера, отдающего файлы библиотеки.
+    pub media_port: Arc<RwLock<Option<u16>>>,
 }
 
 fn is_allowed_navigation(url: &url::Url) -> bool {
@@ -166,6 +187,34 @@ pub fn show_main_window(app: &tauri::AppHandle) {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
+        return;
+    }
+    // Окна ещё нет (например, приложение запустили свёрнутым в трей):
+    // открываем то, что подходит по текущему состоянию сети.
+    let (online, cfg) = match app.try_state::<AppState>() {
+        Some(state) => {
+            let online = *state.online.read().unwrap();
+            let cfg = state.config.read().unwrap().clone();
+            (online, cfg)
+        }
+        None => (true, AppConfig::default()),
+    };
+    let created = if online {
+        create_main_window(app, &cfg).map(|_| AppMode::Online)
+    } else {
+        offline::create_offline_window(app, &cfg).map(|_| AppMode::Offline)
+    };
+    match created {
+        Ok(mode) => {
+            if let Some(state) = app.try_state::<AppState>() {
+                *state.mode.write().unwrap() = mode;
+            }
+            if let Some(window) = app.get_webview_window(MAIN_LABEL) {
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }
+        Err(e) => eprintln!("[window] не удалось создать главное окно: {e}"),
     }
 }
 
@@ -204,9 +253,27 @@ pub fn execute_on_main(
     command: &str,
     data: Option<serde_json::Value>,
 ) -> Result<(), String> {
-    let js = inject::execute_js(command, data)?;
+    let mode = app
+        .try_state::<AppState>()
+        .map(|s| *s.mode.read().unwrap())
+        .unwrap_or(AppMode::Online);
     match app.get_webview_window(MAIN_LABEL) {
-        Some(window) => window.eval(&js).map_err(|e| e.to_string()),
+        Some(window) => {
+            // Офлайн-окно — локальная страница (offline.html) со своим плеером,
+            // онлайн-окно — удалённая страница YouTube Music.
+            let url = window.url().ok();
+            let local_window = url
+                .as_ref()
+                .map(|u| u.scheme() != "https")
+                .unwrap_or(false);
+            let offline_mode = mode == AppMode::Offline || local_window;
+            let js = if offline_mode {
+                inject::execute_offline_js(command, data)?
+            } else {
+                inject::execute_js(command, data)?
+            };
+            window.eval(&js).map_err(|e| e.to_string())
+        }
         None => Err("главное окно не создано".into()),
     }
 }
@@ -224,8 +291,33 @@ fn setup_tray(app: &tauri::AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())?;
     let settings = MenuItem::with_id(app, "settings", "Настройки", true, None::<&str>)
         .map_err(|e| e.to_string())?;
+    let download = MenuItem::with_id(
+        app,
+        "download",
+        "Скачать текущий трек в офлайн-библиотеку",
+        true,
+        None::<&str>,
+    )
+    .map_err(|e| e.to_string())?;
+    let offline_item = MenuItem::with_id(
+        app,
+        "offline",
+        "Офлайн-библиотека (без интернета)",
+        true,
+        None::<&str>,
+    )
+    .map_err(|e| e.to_string())?;
+    let online_item = MenuItem::with_id(
+        app,
+        "online",
+        "YouTube Music (онлайн)",
+        true,
+        None::<&str>,
+    )
+    .map_err(|e| e.to_string())?;
     let sep = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
     let sep2 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
+    let sep3 = PredefinedMenuItem::separator(app).map_err(|e| e.to_string())?;
     let quit =
         MenuItem::with_id(app, "quit", "Выйти", true, None::<&str>).map_err(|e| e.to_string())?;
     let menu = Menu::with_items(
@@ -237,8 +329,12 @@ fn setup_tray(app: &tauri::AppHandle) -> Result<(), String> {
             &prev,
             &sep,
             &mini,
-            &settings,
+            &download,
+            &offline_item,
+            &online_item,
             &sep2,
+            &settings,
+            &sep3,
             &quit,
         ],
     )
@@ -263,6 +359,28 @@ fn setup_tray(app: &tauri::AppHandle) -> Result<(), String> {
             }
             "settings" => {
                 let _ = show_settings_window(app);
+            }
+            "download" => {
+                commands::spawn_download_current(app);
+            }
+            "offline" => {
+                let _ = offline::switch_to_offline(app);
+            }
+            "online" => {
+                // Если YouTube Music недоступен — остаёмся в офлайне.
+                let online = offline::probe_online(std::time::Duration::from_secs(2));
+                if let Some(state) = app.try_state::<AppState>() {
+                    *state.online.write().unwrap() = online;
+                }
+                let _ = app.emit(
+                    "connectivity-changed",
+                    serde_json::json!({ "online": online }),
+                );
+                if online {
+                    let _ = offline::switch_to_online(app);
+                } else {
+                    let _ = offline::switch_to_offline(app);
+                }
             }
             "quit" => app.exit(0),
             _ => {}
@@ -297,6 +415,15 @@ pub fn run() {
     let initial_config = Arc::new(RwLock::new(loaded_config));
     let initial_player = Arc::new(RwLock::new(PlayerState::default()));
 
+    // Офлайн-библиотека: каталог, индекс треков и локальный медиа-сервер.
+    let library_dir = library::library_dir(&initial_config.read().unwrap());
+    let _ = library::ensure_dirs(&library_dir);
+    let library_index = Arc::new(RwLock::new(library::load_index(&library_dir)));
+    let media_port = Arc::new(RwLock::new(library::start_media_server(
+        library_dir.clone(),
+        library_index.clone(),
+    )));
+
     let state = AppState {
         config: initial_config.clone(),
         config_path: config_path.clone(),
@@ -305,13 +432,22 @@ pub fn run() {
         companion_tx: companion_tx.clone(),
         shortcut_commands: Arc::new(RwLock::new(HashMap::new())),
         failed_shortcuts: Arc::new(RwLock::new(HashMap::new())),
+        mode: Arc::new(RwLock::new(AppMode::Online)),
+        online: Arc::new(RwLock::new(true)),
+        library_dir,
+        library: library_index,
+        media_port,
     };
+
+    let initial_online = state.online.clone();
+    let initial_mode = state.mode.clone();
 
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             show_main_window(app);
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -348,6 +484,16 @@ pub fn run() {
             commands::open_settings,
             commands::show_main_window,
             commands::toggle_miniplayer,
+            commands::get_library,
+            commands::refresh_library,
+            commands::import_audio_files,
+            commands::open_library_folder,
+            commands::delete_track,
+            commands::get_media_base,
+            commands::get_online_status,
+            commands::open_online,
+            commands::open_offline,
+            commands::download_current_track,
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -357,8 +503,28 @@ pub fn run() {
             }
 
             let cfg = initial_config.read().unwrap().clone();
-            let main_window =
-                create_main_window(&handle, &cfg).expect("не удалось создать главное окно");
+
+            // Главное новшество v1.0.0: если YouTube Music недоступен,
+            // открываем офлайн-библиотеку, а не страницу с ошибкой.
+            let online = offline::probe_online(std::time::Duration::from_secs(3));
+            *initial_online.write().unwrap() = online;
+            let start_offline = !online && cfg.offline.auto_open_offline;
+            let main_window = if start_offline {
+                offline::create_offline_window(&handle, &cfg)
+                    .expect("не удалось создать окно офлайн-библиотеки")
+            } else {
+                create_main_window(&handle, &cfg).expect("не удалось создать главное окно")
+            };
+            *initial_mode.write().unwrap() = if start_offline {
+                AppMode::Offline
+            } else {
+                AppMode::Online
+            };
+            eprintln!(
+                "[offline] YouTube Music {} — открыт {} режим",
+                if online { "доступен" } else { "недоступен" },
+                if start_offline { "офлайн" } else { "онлайн" }
+            );
             if cfg.general.start_minimized {
                 let _ = main_window.hide();
             }
@@ -398,6 +564,10 @@ pub fn run() {
                     tx: companion_tx.clone(),
                 });
             }
+
+            // Фоновый монитор соединения: шлёт connectivity-changed,
+            // чтобы офлайн-окно знало, когда YouTube Music снова доступен.
+            offline::spawn_watcher(handle.clone());
 
             Ok(())
         })

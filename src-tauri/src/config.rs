@@ -145,6 +145,28 @@ impl Default for IntegrationsConfig {
     }
 }
 
+/// Офлайн-режим и локальная библиотека скачанных треков.
+///
+/// Никаких платных подписок, лицензий и пейволлов здесь нет и не будет:
+/// скачивание треков и офлайн-прослушивание полностью бесплатны.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(default, rename_all = "camelCase")]
+pub struct OfflineConfig {
+    /// Если YouTube Music недоступен — сразу открывать офлайн-библиотеку.
+    pub auto_open_offline: bool,
+    /// Свой каталог библиотеки (None/пусто — каталог данных приложения).
+    pub library_dir: Option<String>,
+}
+
+impl Default for OfflineConfig {
+    fn default() -> Self {
+        Self {
+            auto_open_offline: true,
+            library_dir: None,
+        }
+    }
+}
+
 /// Глобальные горячие клавиши.
 ///
 /// Формат строки совместим с Electron-акселераторами оригинала
@@ -252,6 +274,7 @@ pub struct AppConfig {
     pub integrations: IntegrationsConfig,
     pub shortcuts: ShortcutsConfig,
     pub state: StateConfig,
+    pub offline: OfflineConfig,
     pub lastfm: LastFmConfig,
     pub developer: DeveloperConfig,
 }
@@ -313,6 +336,8 @@ mod tests {
         assert!(c.playback.continue_where_you_left_off);
         assert!(c.integrations.enhanced_media_service_enabled);
         assert!(!c.integrations.companion_server_enabled);
+        assert!(c.offline.auto_open_offline);
+        assert!(c.offline.library_dir.is_none());
     }
 
     #[test]

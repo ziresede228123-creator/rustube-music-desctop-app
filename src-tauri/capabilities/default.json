@@ -1,11 +1,12 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Локальные служебные окна (настройки и мини-плеер): только собственные UI-файлы приложения.",
-  "windows": ["settings", "miniplayer"],
+  "description": "Локальные окна приложения: настройки, мини-плеер и офлайн-библиотека (она использует label main, но грузит локальный offline.html). Команды самого приложения в Tauri 2 разрешены по умолчанию; здесь перечислены только разрешения ядра и плагинов (события, системный диалог выбора файлов).",
+  "windows": ["main", "settings", "miniplayer"],
   "permissions": [
     "core:default",
     "core:event:allow-listen",
-    "core:event:allow-emit"
+    "core:event:allow-emit",
+    "dialog:default"
   ]
 }

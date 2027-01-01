@@ -90,7 +90,14 @@ pub const HOOK_JS: &str = r#"
       try { playlistId = typeof p.getPlaylistId === 'function' ? (p.getPlaylistId() || null) : null; } catch (e) {}
 
       const thumbs = (vd.thumbnail && vd.thumbnail.thumbnails) || [];
-      invoke('report_player_state', { state: {
+      // Запоминаем текущий трек для кнопки «Скачать».
+      window.__rustubeCurrent = {
+        videoId: vd.videoId,
+        title: vd.title || '',
+        author: vd.author || '',
+        durationSeconds: Number(vd.lengthSeconds || 0),
+      };
+      invoke('report_player_state', { payload: {
         videoDetails: {
           id: vd.videoId,
           title: vd.title || '',
@@ -118,28 +125,84 @@ pub const HOOK_JS: &str = r#"
     } catch (e) { /* не падаем в страницу YTM */ }
   }
 
-  function installExtras() {
-    // Стрелки навигации назад/вперёд, как в оригинале (createNavigationMenuArrows).
+  function toast(msg, ok) {
     try {
-      if (document.getElementById('rustube-nav')) return;
-      const style = document.createElement('style');
-      style.textContent =
-        '#rustube-nav{position:fixed;top:12px;left:12px;z-index:9999;display:flex;gap:4px}' +
-        '#rustube-nav button{width:32px;height:32px;border-radius:50%;border:0;' +
-        'background:rgba(20,20,20,.75);color:#fff;font-size:18px;cursor:pointer}' +
-        '#rustube-nav button:disabled{opacity:.3;cursor:default}';
-      document.documentElement.appendChild(style);
-      const wrap = document.createElement('div');
-      wrap.id = 'rustube-nav';
-      const back = document.createElement('button'); back.textContent = '\u2190'; back.title = 'Назад';
-      const fwd = document.createElement('button'); fwd.textContent = '\u2192'; fwd.title = 'Вперёд';
-      back.onclick = () => history.back();
-      fwd.onclick = () => history.forward();
-      const sync = () => { back.disabled = history.length <= 1; };
-      sync();
-      window.addEventListener('popstate', sync);
-      wrap.append(back, fwd);
-      document.body.appendChild(wrap);
+      let el = document.getElementById('rustube-toast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'rustube-toast';
+        el.style.cssText = 'position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:99999;' +
+          'max-width:70%;padding:10px 16px;border-radius:10px;background:rgba(20,20,20,.94);color:#fff;' +
+          'font:13px/1.45 system-ui,sans-serif;box-shadow:0 6px 22px rgba(0,0,0,.45);display:none';
+        document.body.appendChild(el);
+      }
+      el.textContent = msg;
+      el.style.borderLeft = ok === false ? '4px solid #ff5252' : '4px solid #34d399';
+      el.style.display = 'block';
+      clearTimeout(el.__rustubeTimer);
+      el.__rustubeTimer = setTimeout(() => { el.style.display = 'none'; }, 6000);
+    } catch (e) {}
+  }
+
+  function installDownloadButton() {
+    // Кнопка «Скачать в офлайн-библиотеку». Скачивание бесплатное:
+    // никаких подписок и пейволла — Rust сам сохранит трек в библиотеку.
+    try {
+      if (document.getElementById('rustube-dl')) return;
+      const btn = document.createElement('button');
+      btn.id = 'rustube-dl';
+      btn.title = 'Скачать трек в офлайн-библиотеку';
+      btn.textContent = '\u2B07';
+      btn.onclick = () => {
+        const cur = window.__rustubeCurrent;
+        if (!cur || !cur.videoId) { toast('Сначала включите трек в плеере', false); return; }
+        if (btn.dataset.busy) return;
+        btn.dataset.busy = '1';
+        btn.textContent = '\u2026';
+        const done = (msg, ok) => { btn.dataset.busy = ''; btn.textContent = '\u2B07'; toast(msg, ok); };
+        try {
+          const core = window.__TAURI__ && window.__TAURI__.core;
+          if (!core || typeof core.invoke !== 'function') { done('Tauri IPC недоступен', false); return; }
+          Promise.resolve(core.invoke('download_current_track', {
+            videoId: cur.videoId,
+            title: cur.title || '',
+            author: cur.author || '',
+            durationSeconds: cur.durationSeconds || 0,
+          })).then((t) => {
+            done('Сохранено в офлайн-библиотеку: ' + ((t && t.title) ? t.title : cur.title), true);
+          }).catch((e) => done('Не удалось скачать: ' + e, false));
+        } catch (e) { done('Ошибка: ' + e, false); }
+      };
+      document.body.appendChild(btn);
+    } catch (e) {}
+  }
+
+  function installExtras() {
+    try {
+      if (!document.getElementById('rustube-nav')) {
+        // Стрелки навигации назад/вперёд, как в оригинале (createNavigationMenuArrows).
+        const style = document.createElement('style');
+        style.textContent =
+          '#rustube-nav{position:fixed;top:12px;left:12px;z-index:9999;display:flex;gap:4px}' +
+          '#rustube-nav button{width:32px;height:32px;border-radius:50%;border:0;' +
+          'background:rgba(20,20,20,.75);color:#fff;font-size:18px;cursor:pointer}' +
+          '#rustube-nav button:disabled{opacity:.3;cursor:default}' +
+          '#rustube-dl{position:fixed;top:12px;right:12px;z-index:9999;width:36px;height:36px;' +
+          'border-radius:50%;border:0;background:rgba(20,20,20,.75);color:#fff;font-size:18px;cursor:pointer}';
+        document.documentElement.appendChild(style);
+        const wrap = document.createElement('div');
+        wrap.id = 'rustube-nav';
+        const back = document.createElement('button'); back.textContent = '\u2190'; back.title = 'Назад';
+        const fwd = document.createElement('button'); fwd.textContent = '\u2192'; fwd.title = 'Вперёд';
+        back.onclick = () => history.back();
+        fwd.onclick = () => history.forward();
+        const sync = () => { back.disabled = history.length <= 1; };
+        sync();
+        window.addEventListener('popstate', sync);
+        wrap.append(back, fwd);
+        document.body.appendChild(wrap);
+      }
+      installDownloadButton();
     } catch (e) {}
   }
 
@@ -257,6 +320,21 @@ pub fn execute_js(command: &str, data: Option<serde_json::Value>) -> Result<Stri
     ))
 }
 
+/// Команды, которые понимает офлайн-плеер (`ui/assets/offline.js`).
+/// Список тот же, что у онлайн-режима, чтобы хоткеи, трей, мини-плеер и
+/// companion-server работали одинаково в обоих режимах.
+pub fn execute_offline_js(command: &str, data: Option<serde_json::Value>) -> Result<String, String> {
+    if !KNOWN_COMMANDS.contains(&command) {
+        return Err(format!("неизвестная команда: {command}"));
+    }
+    let name = serde_json::to_string(command).map_err(|e| e.to_string())?;
+    let data = serde_json::to_string(&data.unwrap_or(serde_json::Value::Null))
+        .map_err(|e| e.to_string())?;
+    Ok(format!(
+        "(()=>{{try{{if(typeof window.__offlineCommand==='function')window.__offlineCommand({name},{data});}}catch(e){{console.debug('[rustube offline]',e)}}}})();"
+    ))
+}
+
 /// JS для применения zoom и пользовательского CSS в главном окне.
 pub fn appearance_js(zoom_percent: u32, custom_css: Option<&str>) -> String {
     let zoom = (zoom_percent.clamp(25, 500)) as f64 / 100.0;
@@ -317,5 +395,19 @@ mod tests {
         assert!(HOOK_JS.contains("report_player_state"));
         assert!(HOOK_JS.contains("music.youtube.com"));
         assert!(HOOK_JS.contains("movie_player"));
+        // Ключ аргумента должен совпадать с параметром Rust-команды `payload`.
+        assert!(HOOK_JS.contains("invoke('report_player_state', { payload:"));
+        // Кнопка скачивания в офлайн-библиотеку.
+        assert!(HOOK_JS.contains("download_current_track"));
+    }
+
+    #[test]
+    fn offline_command_js() {
+        let js = execute_offline_js("next", None).unwrap();
+        assert!(js.contains("__offlineCommand"));
+        assert!(js.contains("\"next\""));
+        let js = execute_offline_js("setVolume", Some(json!(40))).unwrap();
+        assert!(js.contains("40"));
+        assert!(execute_offline_js("rm_rf", None).is_err());
     }
 }

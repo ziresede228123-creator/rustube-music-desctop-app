@@ -1,11 +1,11 @@
 [package]
 name = "rustube-music-desktop-app"
-version = "0.1.0"
+version = "1.0.0"
 description = "RusTube Music Desktop App — лёгкий десктопный клиент YouTube Music на Rust (Tauri 2)"
 authors = ["RusTube Music Desktop App contributors"]
 license = "GPL-3.0-only"
 edition = "2021"
-rust-version = "1.90"
+rust-version = "1.92"
 
 [lib]
 # `cdylib` нужен для мобильных целей Tauri, `rlib` — для `cargo check`/тестов на десктопе.
@@ -22,6 +22,7 @@ tauri-plugin-opener = "2"
 tauri-plugin-notification = "2"
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
+tauri-plugin-dialog = "2"
 
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -29,11 +30,13 @@ dirs = "6"
 url = "2"
 
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "net", "time"] }
+tokio-util = { version = "0.7", features = ["io"] }
 axum = { version = "0.8", features = ["ws"] }
 tower-http = { version = "0.6", features = ["cors"] }
 futures-util = "0.3"
 md5 = "0.7"
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "blocking"] }
+lofty = "0.22"
 
 [profile.release]
 # Максимально лёгкий и компактный релизный бинарь — часть борьбы за RAM/размер:

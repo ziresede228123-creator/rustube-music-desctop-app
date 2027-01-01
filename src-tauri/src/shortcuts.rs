@@ -51,7 +51,9 @@ pub fn to_tauri_shortcut(accel: &str) -> String {
                 "medianexttrack" => "MediaNextTrack".to_string(),
                 "mediaprevioustrack" => "MediaPreviousTrack".to_string(),
                 "mediastop" => "MediaStop".to_string(),
-                other => other.to_string(),
+                // Прочие клавиши (буквы, цифры, F1...) оставляем как есть:
+                // Tauri понимает "CmdOrCtrl+Shift+P" без переименований.
+                _ => p.to_string(),
             }
         })
         .collect::<Vec<_>>()

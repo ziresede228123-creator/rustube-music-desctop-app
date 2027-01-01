@@ -55,3 +55,49 @@ body.mini { overflow: hidden; user-select: none; }
 .mini-progress > div { height: 100%; width: 0%; background: var(--accent); transition: width .3s linear; }
 .mini-controls { display: flex; justify-content: center; gap: 8px; -webkit-app-region: no-drag; }
 .mini-controls button { width: 40px; height: 36px; padding: 0; font-size: 16px; }
+
+/* Офлайн-библиотека */
+body.offline { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.off-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--border); background: var(--panel); flex: none; }
+.off-brand { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.off-logo { font-size: 26px; }
+.off-brand h1 { font-size: 17px; margin: 0; }
+.off-brand p { margin: 2px 0 0; color: var(--muted); font-size: 12.5px; }
+.off-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.off-actions button { padding: 6px 12px; font-size: 12.5px; }
+.pill { font-size: 12px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: #7ee2a0; border-color: #2f6b46; }
+.pill.off { color: #ffcf7a; border-color: #6b532f; }
+.off-main { flex: 1; overflow-y: auto; padding: 12px 20px; }
+.tracklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.track { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 10px; cursor: pointer; border: 1px solid transparent; }
+.track:hover { background: var(--panel); }
+.track.active { background: var(--panel2); border-color: var(--accent); }
+.t-idx { width: 22px; text-align: right; color: var(--muted); font-size: 12px; flex: none; }
+.t-cover { width: 42px; height: 42px; border-radius: 8px; object-fit: cover; background: var(--panel2); flex: none; }
+.t-meta { flex: 1; min-width: 0; }
+.t-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-author { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-dur { color: var(--muted); font-size: 12.5px; flex: none; }
+.t-del { background: transparent; border: 0; color: var(--muted); padding: 4px 9px; border-radius: 8px; flex: none; }
+.t-del:hover { color: #ff8a8a; background: var(--panel2); }
+.empty { text-align: center; padding: 44px 20px; color: var(--muted); }
+.empty-ico { font-size: 44px; }
+.empty h2 { color: var(--text); margin: 10px 0; }
+.empty p { max-width: 660px; margin: 8px auto; }
+.empty button { margin: 0 4px; }
+.player { display: flex; align-items: center; gap: 16px; padding: 10px 20px; border-top: 1px solid var(--border); background: var(--panel); flex: none; }
+.p-cover { width: 54px; height: 54px; border-radius: 10px; object-fit: cover; background: var(--panel2); flex: none; }
+.p-meta { width: 210px; min-width: 0; flex: none; }
+.p-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-author { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-center { flex: 1; display: flex; flex-direction: column; gap: 6px; align-items: center; min-width: 0; }
+.p-progress { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 640px; color: var(--muted); font-size: 12px; }
+.p-progress input { flex: 1; accent-color: var(--accent); min-width: 0; }
+.p-buttons { display: flex; gap: 8px; align-items: center; }
+.p-buttons button { width: 38px; height: 32px; padding: 0; }
+.p-buttons button.primary { width: 46px; }
+.p-buttons button.on { border-color: var(--accent); color: var(--accent); }
+.p-volume { display: flex; align-items: center; gap: 8px; color: var(--muted); flex: none; }
+.p-volume input { width: 104px; accent-color: var(--accent); }
+.toast { position: fixed; left: 50%; bottom: 104px; transform: translateX(-50%); background: #222; border: 1px solid var(--border); border-left: 4px solid var(--accent); padding: 10px 16px; border-radius: 10px; z-index: 50; max-width: 70%; box-shadow: 0 6px 20px rgba(0,0,0,.45); }

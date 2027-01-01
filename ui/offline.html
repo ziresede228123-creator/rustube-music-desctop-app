@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>RusTube Music — офлайн-библиотека</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body class="offline">
+  <header class="off-top">
+    <div class="off-brand">
+      <span class="off-logo">🎧</span>
+      <div>
+        <h1>Офлайн-библиотека</h1>
+        <p id="conn-text">Проверяем соединение с YouTube Music…</p>
+      </div>
+    </div>
+    <div class="off-actions">
+      <span id="conn-pill" class="pill">…</span>
+      <button id="btn-check" title="Проверить, доступен ли YouTube Music, и открыть онлайн-версию">Проверить подключение</button>
+      <button id="btn-online" class="primary" disabled>Открыть YouTube Music</button>
+      <button id="btn-import" title="Импортировать свои аудиофайлы">Импорт файлов…</button>
+      <button id="btn-refresh" title="Подхватить файлы, скопированные в папку библиотеки">Обновить</button>
+      <button id="btn-folder" title="Открыть папку библиотеки">Папка библиотеки</button>
+    </div>
+  </header>
+
+  <main class="off-main">
+    <div id="empty" class="empty" hidden>
+      <div class="empty-ico">💿</div>
+      <h2>Библиотека пуста</h2>
+      <p>Включите трек в онлайн-режиме и нажмите кнопку <b>⬇</b> в правом верхнем углу YouTube Music — трек сохранится сюда и будет доступен без интернета.</p>
+      <p>Или импортируйте свои аудиофайлы: <button id="btn-import2">Импорт файлов…</button> — либо просто скопируйте файлы в папку библиотеки и нажмите «Обновить».</p>
+      <p class="hint">Скачивание и офлайн-режим бесплатны: платной подписки в приложении нет.</p>
+    </div>
+    <ul id="list" class="tracklist"></ul>
+  </main>
+
+  <footer class="player">
+    <img id="p-cover" class="p-cover" alt="" />
+    <div class="p-meta">
+      <div id="p-title" class="p-title">Ничего не выбрано</div>
+      <div id="p-author" class="p-author">Выберите трек из списка</div>
+    </div>
+    <div class="p-center">
+      <div class="p-progress">
+        <span id="p-cur">0:00</span>
+        <input id="p-seek" type="range" min="0" max="1000" value="0" aria-label="Позиция" />
+        <span id="p-dur">0:00</span>
+      </div>
+      <div class="p-buttons">
+        <button id="p-shuffle" title="Перемешать">🔀</button>
+        <button id="p-prev" title="Предыдущий">⏮</button>
+        <button id="p-play" class="primary" title="Играть / пауза">▶</button>
+        <button id="p-next" title="Следующий">⏭</button>
+        <button id="p-repeat" title="Повтор: выкл → все → один">🔁</button>
+      </div>
+    </div>
+    <div class="p-volume">
+      <span>🔊</span>
+      <input id="p-vol" type="range" min="0" max="100" value="80" aria-label="Громкость" />
+    </div>
+  </footer>
+
+  <audio id="audio" preload="metadata"></audio>
+  <div id="toast" class="toast" hidden></div>
+  <script src="assets/offline.js"></script>
+</body>
+</html>
