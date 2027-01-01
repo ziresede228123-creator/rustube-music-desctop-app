@@ -1,10 +1,15 @@
 name: Release
 
-# Релиз собирается сам: достаточно создать тег вида v0.1.0
-# (git tag v0.1.0 && git push origin v0.1.0) — бинари для Windows,
-# Linux и macOS подтянутся в GitHub Releases.
-# Ручной запуск: вкладка Actions -> Release -> Run workflow
-# (соберёт артефакты без публикации, если тег не указан).
+# Сборка релизов на серверах GitHub.
+#
+# Автоматически: пуш тега вида v1.0.0
+#   git tag v1.0.0 && git push origin v1.0.0
+# → workflow соберёт установщики для Windows, Linux и macOS и опубликует
+#   GitHub Release с названием «RusTube Music Desktop App v1.0.0».
+#
+# Вручную: вкладка Actions → Release → Run workflow.
+#   Без тега workflow ничего не публикует, а прикладывает собранные
+#   файлы как artifacts (их можно скачать со страницы запуска).
 
 on:
   push:
@@ -22,66 +27,91 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [windows-latest, ubuntu-latest, macos-latest]
+        platform:
+          - windows-latest
+          - ubuntu-latest
+          - macos-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Setup Rust
+      - name: Setup Rust (stable)
         uses: dtolnay/rust-toolchain@stable
         with:
+          # Для macOS собираем universal-бинарник (x86_64 + aarch64).
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
-      - name: Linux dependencies (WebKitGTK / GTK)
+      - name: Linux dependencies (WebKitGTK / GTK / tray)
         if: matrix.platform == 'ubuntu-latest'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
-            librsvg2-dev libsoup-3.0-dev pkg-config libssl-dev
+            libwebkit2gtk-4.1-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libsoup-3.0-dev \
+            pkg-config \
+            libssl-dev
 
       - name: Cache Rust build
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
 
-      - name: Build and release with Tauri Action
+      # --- Публикация релиза по тегу -------------------------------------
+      - name: Build and publish (tag)
         if: startsWith(github.ref, 'refs/tags/')
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
+          projectPath: src-tauri
           tagName: ${{ github.ref_name }}
           releaseName: "RusTube Music Desktop App ${{ github.ref_name }}"
           releaseBody: |
-            RusTube Music Desktop App — лёгкий десктопный клиент YouTube Music на Rust (Tauri 2).
+            RusTube Music Desktop App ${{ github.ref_name }} — лёгкий десктопный клиент YouTube Music на Rust (Tauri 2).
+
+            Что нового в v1.0.0:
+            • Офлайн-режим: если YouTube Music недоступен, приложение само открывает встроенную офлайн-библиотеку и играет скачанные треки.
+            • Кнопка «⬇» в онлайн-окне сохраняет текущий трек в офлайн-библиотеку (через yt-dlp, если он установлен).
+            • Импорт своих аудиофайлов (mp3/m4a/flac/ogg/opus/wav/aac/webm) с чтением тегов и обложек.
+            • Скачивание и офлайн-режим полностью бесплатны: платной подписки в приложении нет.
 
             ⚠️ Неофициальный проект, не аффилирован с YouTube/Google/RuTube.
             Сборки не подписаны — при первом запуске ОС может предупредить.
-          releaseDraft: true
+          releaseDraft: false
           prerelease: false
-          args: ${{ matrix.platform == 'macos-latest' && '--target universal-apple-darwin' || '' }}
+          includeUpdaterJson: false
+          args: ${{ matrix.platform == 'macos-latest' && '--target universal-apple-darwin' || (matrix.platform == 'ubuntu-latest' && '--bundles appimage,deb,rpm' || '') }}
 
-      - name: Build only (ручной запуск без тега)
+      # --- Ручной запуск без тега: только сборка + artifacts --------------
+      - name: Build only (manual run)
         if: "!startsWith(github.ref, 'refs/tags/')"
         shell: bash
         run: |
           cargo install tauri-cli --version "^2" --locked
+          cd src-tauri
           if [ "${{ matrix.platform }}" = "macos-latest" ]; then
             cargo tauri build --target universal-apple-darwin
+          elif [ "${{ matrix.platform }}" = "ubuntu-latest" ]; then
+            cargo tauri build --bundles appimage,deb,rpm
           else
             cargo tauri build
           fi
 
-      - name: Upload artifacts
+      - name: Upload artifacts (manual run)
         if: "!startsWith(github.ref, 'refs/tags/')"
         uses: actions/upload-artifact@v4
         with:
-          name: rustube-${{ matrix.platform }}
+          name: rustube-music-desktop-app-${{ matrix.platform }}
           path: |
             src-tauri/target/**/release/bundle/**/*.dmg
             src-tauri/target/**/release/bundle/**/*.deb
             src-tauri/target/**/release/bundle/**/*.rpm
+            src-tauri/target/**/release/bundle/**/*.AppImage
             src-tauri/target/**/release/bundle/**/*.msi
             src-tauri/target/**/release/bundle/**/*.exe
-            src-tauri/target/**/release/bundle/**/*.app.zip
+            src-tauri/target/**/release/bundle/**/*.app.tar.gz
           if-no-files-found: warn
+          retention-days: 14
